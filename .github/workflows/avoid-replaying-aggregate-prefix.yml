@@ -24,13 +24,13 @@ jobs:
       - name: Show duplicate packets on master
         run: |
           git restore --source=59c49e4e8929c3ec2dccab8feb0e55aadb2c51ef -- statsd/worker.go
-          if go test -count=1 -run '^TestWorkerOversizedValueAfterSplit$' ./statsd >/tmp/before 2>&1; then exit 1; fi
+          if go test -count=1 -run '^TestWorkerAggregateRetry$' ./statsd >/tmp/before 2>&1; then exit 1; fi
           cat /tmp/before
-          grep -F -- '--- FAIL: TestWorkerOversizedValueAfterSplit' /tmp/before
+          grep -F -- '--- FAIL: TestWorkerAggregateRetry' /tmp/before
           git restore --source=HEAD -- statsd/worker.go
       - name: Packet splitting regressions
         run: |
-          go test -race -count=100 -run '^TestWorker(OversizedValueAfterSplit|AggregatedRateSize|DistributionAggregatedMultiple|HistogramAggregatedMultiple)$' ./statsd
+          go test -race -count=100 -run '^TestWorker(AggregateRetry|AggregatedRateSize|DistributionAggregatedMultiple|HistogramAggregatedMultiple)$' ./statsd
           go vet ./...
           test -z "$(gofmt -l statsd/worker.go statsd/worker_test.go)"
       - name: Full test and race suites
