@@ -28,6 +28,7 @@ type sender struct {
 	queue        chan *statsdBuffer
 	telemetry    *senderTelemetry
 	stop         chan struct{}
+	done         chan struct{}
 	flushSignal  chan struct{}
 	errorHandler ErrorHandler
 }
@@ -49,6 +50,7 @@ func newSender(transport Transport, queueSize int, pool *bufferPool, errorHandle
 		queue:        make(chan *statsdBuffer, queueSize),
 		telemetry:    &senderTelemetry{},
 		stop:         make(chan struct{}),
+		done:         make(chan struct{}),
 		flushSignal:  make(chan struct{}),
 		errorHandler: errorHandler,
 	}
@@ -101,12 +103,13 @@ func (s *sender) flushTelemetryMetrics(t *Telemetry) {
 }
 
 func (s *sender) sendLoop() {
-	defer close(s.stop)
+	defer close(s.done)
 	for {
 		select {
 		case buffer := <-s.queue:
 			s.write(buffer)
 		case <-s.stop:
+			s.flushInputQueue()
 			return
 		case <-s.flushSignal:
 			// At that point we know that the workers are paused (the statsd client
@@ -129,14 +132,17 @@ func (s *sender) flushInputQueue() {
 	}
 }
 func (s *sender) flush() {
-	s.flushSignal <- struct{}{}
-	<-s.flushSignal
+	select {
+	case s.flushSignal <- struct{}{}:
+		<-s.flushSignal
+	case <-s.done:
+		// Close won the race and the sender already drained the queue.
+	}
 }
 
 func (s *sender) close() error {
-	s.stop <- struct{}{}
-	<-s.stop
-	s.flushInputQueue()
+	close(s.stop)
+	<-s.done
 	return s.transport.Close()
 }
 
