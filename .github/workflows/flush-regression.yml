@@ -24,17 +24,17 @@ jobs:
       - name: Reproduce the blocked flush on master
         run: |
           go version
-          git restore --source=59c49e4e8929c3ec2dccab8feb0e55aadb2c51ef -- statsd/sender.go
+          git restore --source=59c49e4e8929c3ec2dccab8feb0e55aadb2c51ef -- statsd/statsdex.go
           if go test -count=1 -run '^TestFlushAfterClose$' ./statsd > /tmp/before.log 2>&1; then
             cat /tmp/before.log
             exit 1
           fi
           cat /tmp/before.log
           grep -F 'Flush blocked after Close' /tmp/before.log
-          git restore --source=HEAD -- statsd/sender.go
+          git restore --source=HEAD -- statsd/statsdex.go
       - name: Stress both shutdown paths
         run: |
-          go test -race -count=100 -run '^TestFlush(AfterClose|ConcurrentWithClose)$' ./statsd
+          go test -race -count=100 -run '^TestFlush(AfterClose|ConcurrentWithClose|WriterChecksStatus)$' ./statsd
       - name: Full normal and race suites
         run: |
           go test -count=1 ./...
@@ -42,5 +42,5 @@ jobs:
       - name: Vet and formatting
         run: |
           go vet ./...
-          gofmt -d statsd/sender.go statsd/statsd_test.go
-          test -z "$(gofmt -l statsd/sender.go statsd/statsd_test.go)"
+          gofmt -d statsd/statsdex.go statsd/statsd.go statsd/statsd_test.go
+          test -z "$(gofmt -l statsd/statsdex.go statsd/statsd.go statsd/statsd_test.go)"
