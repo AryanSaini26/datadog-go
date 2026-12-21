@@ -260,6 +260,28 @@ func TestWorkerDistributionAggregated(t *testing.T) {
 	)
 }
 
+func TestWorkerOversizedValueAfterSplit(t *testing.T) {
+	const first = "latency:1|d|#env:test\n"
+	_, s, w := initWorker(len(first))
+	m := metric{
+		metricType: distributionAggregated,
+		name:       "latency",
+		fvalues:    []float64{1, 2, 3.75},
+		stags:      "env:test",
+		rate:       1,
+	}
+
+	// The first two values each fill a packet. The last cannot fit even
+	// in an empty packet, so replaying the batch would duplicate both.
+	assert.Equal(t, errBufferFull, w.processMetric(m))
+	w.flush()
+	if !assert.Len(t, s.queue, 2) {
+		return
+	}
+	assert.Equal(t, first, string((<-s.queue).buffer))
+	assert.Equal(t, "latency:2|d|#env:test\n", string((<-s.queue).buffer))
+}
+
 func TestWorkerAggregatedRateSize(t *testing.T) {
 	for _, tc := range []struct {
 		rate float64
