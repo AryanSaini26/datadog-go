@@ -1,0 +1,36 @@
+name: Validate Flush and Close lock changes
+on:
+  push:
+    branches: [verify/flush-close-mutex-only]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.25.x', '1.27.x']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Formatting
+        run: |
+          go version
+          test -z "$(gofmt -l statsd/statsd.go statsd/statsdex.go statsd/statsd_test.go)"
+      - name: Regression tests with race detector
+        run: go test -race -count=100 -run '^Test(FlushAfterClose|FlushConcurrentWithClose|IsClosed)$' ./statsd
+      - name: Full test suite
+        if: always()
+        run: go test -count=1 ./...
+      - name: Full race suite
+        if: always()
+        run: go test -count=1 -race ./...
+      - name: Vet
+        if: always()
+        run: go vet ./...
