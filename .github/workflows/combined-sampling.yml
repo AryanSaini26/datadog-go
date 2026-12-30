@@ -1,0 +1,31 @@
+name: Verify combined sampling
+on:
+  push:
+    branches: [check/combined-sampling]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ["1.25.x", "1.27.x"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: f05cf678cbec867118596e95d0f1e856ae18a40d
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Check the PR revision
+        run: |
+          test "$(git rev-parse HEAD)" = "f05cf678cbec867118596e95d0f1e856ae18a40d"
+          test -z "$(gofmt -l statsd/metrics.go statsd/metrics_test.go)"
+          go vet ./...
+          go test -count=100 -run '^TestBufferedMetricCombinesSampleRateAndReservoirLimit$' ./statsd
+      - name: Run all packages including Unix sockets under the race detector
+        run: go test -race -count=1 ./...
