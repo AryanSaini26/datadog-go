@@ -500,29 +500,47 @@ func TestAggregatorSampleNoTagsWithCardinality(t *testing.T) {
 		a.gauge("gaugeTest", 21, nil, CardinalityLow)
 		gauges := getAllGauges(a)
 		assert.Len(t, gauges, 1)
-		assert.Contains(t, gauges, "gaugeTest:low")
+		assert.Contains(t, gauges, "gaugeTest|low")
 
 		a.count("countTest", 21, nil, CardinalityLow)
 		counts := getAllCounts(a)
 		assert.Len(t, counts, 1)
-		assert.Contains(t, counts, "countTest:low")
+		assert.Contains(t, counts, "countTest|low")
 
 		a.set("setTest", "value1", nil, CardinalityLow)
 		sets := getAllSets(a)
 		assert.Len(t, sets, 1)
-		assert.Contains(t, sets, "setTest:low")
+		assert.Contains(t, sets, "setTest|low")
 
 		a.histogram("histogramTest", 21, nil, 1, CardinalityLow)
 		assert.Len(t, a.histograms.values, 1)
-		assert.Contains(t, a.histograms.values, "histogramTest:low")
+		assert.Contains(t, a.histograms.values, "histogramTest|low")
 
 		a.distribution("distributionTest", 21, nil, 1, CardinalityLow)
 		assert.Len(t, a.distributions.values, 1)
-		assert.Contains(t, a.distributions.values, "distributionTest:low")
+		assert.Contains(t, a.distributions.values, "distributionTest|low")
 
 		a.timing("timingTest", 21, nil, 1, CardinalityLow)
 		assert.Len(t, a.timings.values, 1)
-		assert.Contains(t, a.timings.values, "timingTest:low")
+		assert.Contains(t, a.timings.values, "timingTest|low")
+	}
+}
+
+func TestAggregatorCardinalityDoesNotMatchTag(t *testing.T) {
+	for _, shards := range []int{1, 8} {
+		a := newAggregator(nil, 0, shards)
+		tags := []string{"low"}
+		a.count("requests", 2, nil, CardinalityLow)
+		a.count("requests", 3, tags, CardinalityNotSet)
+		a.histogram("latency", 10, tags, 1, CardinalityNotSet)
+		a.histogram("latency", 20, nil, 1, CardinalityLow)
+
+		assert.ElementsMatch(t, []metric{
+			{metricType: count, name: "requests", ivalue: 2, rate: 1, cardinality: CardinalityLow},
+			{metricType: count, name: "requests", ivalue: 3, rate: 1, tags: tags},
+			{metricType: histogramAggregated, name: "latency", fvalues: []float64{10}, rate: 1, stags: "low"},
+			{metricType: histogramAggregated, name: "latency", fvalues: []float64{20}, rate: 1, cardinality: CardinalityLow},
+		}, a.flushMetrics(), "shards=%d", shards)
 	}
 }
 

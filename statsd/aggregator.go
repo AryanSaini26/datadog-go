@@ -241,7 +241,9 @@ func getContextLength(name string, tags []string, cardString string) int {
 		if cardString == "" {
 			return len(name)
 		}
-		return len(name) + len(nameSeparatorSymbol) + len(cardString)
+		// Use a distinct separator so an untagged metric with low cardinality
+		// cannot share a context with a metric tagged "low".
+		return len(name) + len(cardSeparatorSymbol) + len(cardString)
 	}
 
 	n := len(name) + len(nameSeparatorSymbol) + len(tagSeparatorSymbol)*(len(tags)-1)
@@ -262,7 +264,7 @@ func appendContextAndHash(buf []byte, name string, tags []string, cardString str
 		if cardString == "" {
 			return buf, h
 		}
-		buf, h = appendString32(buf, h, nameSeparatorSymbol)
+		buf, h = appendString32(buf, h, cardSeparatorSymbol)
 		buf, h = appendString32(buf, h, cardString)
 		return buf, h
 	}
@@ -288,7 +290,7 @@ func appendContext(buf []byte, name string, tags []string, cardString string) ([
 		if cardString == "" {
 			return buf, tagsStart
 		}
-		buf = append(buf, nameSeparatorSymbol...)
+		buf = append(buf, cardSeparatorSymbol...)
 		buf = append(buf, cardString...)
 		return buf, tagsStart
 	}
