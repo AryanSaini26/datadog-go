@@ -1,0 +1,31 @@
+name: Check cardinality and tag aggregation
+on:
+  push:
+    branches: [check/cardinality-contexts]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ["1.25.x", "1.27.x"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 0e15c05157c5b2cefa1493bcd46119eba43026c8
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Check the submitted revision
+        run: |
+          test "$(git rev-parse HEAD)" = "0e15c05157c5b2cefa1493bcd46119eba43026c8"
+          test -z "$(gofmt -l statsd/aggregator.go statsd/aggregator_test.go)"
+          go vet ./...
+          go test -count=20 -run '^TestAggregatorCardinalityDoesNotMatchTag$' ./statsd
+      - name: Run all packages including Unix sockets
+        run: go test -race -count=1 ./...
